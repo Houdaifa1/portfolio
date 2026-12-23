@@ -111,10 +111,25 @@ export function startSpace(canvas, onFail) {
   }
 
   const hero = document.querySelector('.hero');
-  const grab = (e) => { if (!e.target.closest('a,button')) drag = e.clientX; };
+  // A mouse on the letters selects them. Anywhere else it turns the hole and selects nothing.
+  const letters = document.createRange();
+  const onLetters = (e) => [...hero.querySelectorAll('h1,p')].some((text) => {
+    letters.selectNodeContents(text);
+    return [...letters.getClientRects()].some(r => e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom);
+  });
+  const grab = (e) => {
+    if (e.target.closest('a,button') || (e.pointerType === 'mouse' && (e.button || onLetters(e)))) return;
+    drag = e.clientX;
+  };
+  const hold = (e) => {
+    if (e.button || e.target.closest('a,button') || onLetters(e)) return;
+    e.preventDefault();
+    getSelection().removeAllRanges();
+  };
   const move = (e) => { if (drag !== null) { hole.spin = clamp((e.clientX - drag) * .35, -6, 6); drag = e.clientX; } };
   const letGo = () => { drag = null; };
   hero?.addEventListener('pointerdown', grab);
+  hero?.addEventListener('mousedown', hold);
   addEventListener('pointermove', move, { passive: true });
   addEventListener('pointerup', letGo);
   addEventListener('pointercancel', letGo);
@@ -148,6 +163,7 @@ export function startSpace(canvas, onFail) {
       watcher.disconnect();
       root.classList.remove('has-hole');
       hero?.removeEventListener('pointerdown', grab);
+      hero?.removeEventListener('mousedown', hold);
       removeEventListener('pointermove', move);
       removeEventListener('pointerup', letGo);
       removeEventListener('pointercancel', letGo);
