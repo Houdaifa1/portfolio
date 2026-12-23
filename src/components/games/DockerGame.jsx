@@ -1,101 +1,68 @@
-import { useState, useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
-const INITIAL_CONTAINERS = [
-  { id: 'nginx', name: 'nginx:alpine', status: 'running', port: '443:443', cpu: 12, mem: 24, col: '#00ff88', icon: '🌐' },
-  { id: 'mariadb', name: 'mariadb:10.6', status: 'running', port: '3306:3306', cpu: 8, mem: 156, col: '#ffc142', icon: '🗄️' },
-  { id: 'wordpress', name: 'wordpress:latest', status: 'running', port: '80:80', cpu: 22, mem: 88, col: '#00d4ff', icon: '📝' },
+const CONTAINERS = [
+  { id: 'nginx', role: 'TLS, the only public port', port: '443', to: 'FastCGI' },
+  { id: 'wordpress', role: 'php-fpm 7.4', port: '9000', to: 'SQL' },
+  { id: 'mariadb', role: 'data kept in a volume', port: '3306' },
 ];
+const UP = { nginx: 'running', wordpress: 'running', mariadb: 'running' };
+
+function visit(state) {
+  if (state.nginx !== 'running') return { reach: 0, ok: false, title: 'This site can’t be reached', text: 'Nothing answers on port 443.' };
+  if (state.wordpress !== 'running') return { reach: 1, ok: false, title: '502 Bad Gateway', text: 'nginx is up, but php-fpm does not answer.' };
+  if (state.mariadb !== 'running') return { reach: 2, ok: false, title: 'Error establishing a database connection', text: 'WordPress runs without its database.' };
+  return { reach: 3, ok: true, title: 'My WordPress site', text: 'The page went through all three containers.' };
+}
 
 export default function DockerGame({ active }) {
-  const [containers, setContainers] = useState(INITIAL_CONTAINERS);
-  const [logs, setLogs] = useState([
-    { t: 0, v: '[inception] All containers healthy ✓' },
-    { t: 1, v: '[nginx] TLS OK' },
-    { t: 2, v: '[mariadb] Pool ready' },
-    { t: 3, v: '[wordpress] Started :80' },
-  ]);
+  const [state, setState] = useState(UP);
+  const [log, setLog] = useState(['$ docker compose up -d', 'Network app_net  Created', 'Containers mariadb, wordpress, nginx  Started']);
   const timers = useRef([]);
+  const say = line => setLog(lines => [...lines, line].slice(-4));
+  const page = visit(state);
 
-  useEffect(() => {
-    if (!active) {
-      timers.current.forEach(clearTimeout);
-      timers.current = [];
-      setContainers(INITIAL_CONTAINERS);
-      setLogs([{ t: 0, v: '[inception] All containers healthy ✓' }, { t: 1, v: '[nginx] TLS OK' }, { t: 2, v: '[mariadb] Pool ready' }, { t: 3, v: '[wordpress] Started :80' }]);
-    }
-    return () => {
-      timers.current.forEach(clearTimeout);
-      timers.current = [];
-    };
-  }, [active]);
+  useEffect(() => () => timers.current.forEach(clearTimeout), []);
 
-  const addLog = msg => setLogs(l => [{ t: Date.now(), v: msg }, ...l.slice(0, 7)]);
-  const toggle = id => {
-    const c = containers.find(x => x.id === id);
-    const ns = c.status === 'running' ? 'stopped' : 'running';
-    setContainers(p => p.map(x => x.id === id ? { ...x, status: ns } : x));
-    addLog(`[docker] ${id} ${ns} ✓`);
+  const toggle = (id) => {
+    const running = state[id] === 'running';
+    setState(now => ({ ...now, [id]: running ? 'stopped' : 'running' }));
+    say(`$ docker ${running ? 'stop' : 'start'} ${id}`);
   };
-  const restart = id => {
-    setContainers(p => p.map(x => x.id === id ? { ...x, status: 'restarting' } : x));
-    addLog(`[docker] Restarting ${id}...`);
-    timers.current.push(setTimeout(() => { setContainers(p => p.map(x => x.id === id ? { ...x, status: 'running' } : x)); addLog(`[docker] ${id} started ✓`); }, 1400));
+  // restart: unless-stopped brings a crashed container back, but not a stopped one.
+  const crash = (id) => {
+    setState(now => ({ ...now, [id]: 'restarting' }));
+    say(`${id} exited with code 137, restarting`);
+    timers.current.push(setTimeout(() => {
+      setState(now => (now[id] === 'restarting' ? { ...now, [id]: 'running' } : now));
+      say(`${id} is up again (unless-stopped)`);
+    }, 2200));
   };
-
-  useEffect(() => {
-    if (!active) return;
-    const t = setInterval(() => setContainers(c => c.map(x => x.status === 'running' ? { ...x, cpu: Math.max(1, Math.min(95, x.cpu + (Math.random() * 8 - 4))) } : x)), 900);
-    return () => clearInterval(t);
-  }, [active]);
-
-  const sCol = { running: '#00ff88', stopped: '#ff3b5c', restarting: '#ffc142' };
 
   return (
-    <div className="docker-game" style={{ width: '100%', maxWidth: 580, display: 'flex', flexDirection: 'column', gap: 10 }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontFamily: 'var(--mono)', fontSize: 10 }}>
-        <div style={{ width: 7, height: 7, borderRadius: '50%', background: '#00ff88', boxShadow: '0 0 8px #00ff88' }} />
-        <span style={{ color: 'var(--text2)' }}>inception_network</span>
-        <span style={{ color: 'var(--text3)' }}>bridge / 172.18.0.0/16</span>
+    <div className="demo inception">
+      <div className={`demo-panel inception-page ${page.ok ? 'is-up' : ''}`} role="status">
+        <span className="inception-url">https://hdrahm.42.fr</span>
+        <strong className={page.ok ? 'is-good' : 'is-bad'}>{page.title}</strong>
+        <span>{page.text}</span>
       </div>
-      {containers.map(c => (
-        <div className="docker-container" key={c.id} style={{ background: 'rgba(12,20,36,0.75)', border: '1px solid var(--border)', borderRadius: 5, padding: '12px 16px', transition: 'border-color .3s', borderColor: c.status === 'running' ? 'var(--border2)' : 'var(--border)' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <span style={{ fontSize: 16 }}>{c.icon}</span>
-              <div>
-                <div style={{ fontFamily: 'var(--mono)', fontSize: 11, color: 'var(--text)', fontWeight: 600 }}>{c.name}</div>
-                <div style={{ fontFamily: 'var(--mono)', fontSize: 9, color: 'var(--text3)', marginTop: 1 }}>{c.port}</div>
+      <ol className="inception-chain">
+        {CONTAINERS.map(({ id, role, port, to }, i) => (
+          <li key={id} className={`is-${state[id]}`}>
+            <span className={`inception-wire ${page.reach > i ? 'is-live' : ''} ${active ? '' : 'is-paused'}`} aria-hidden="true" />
+            <div className="demo-panel">
+              <strong>{id}</strong>
+              <span className="inception-state">{state[id]}</span>
+              <span>{role}</span>
+              <span>port {port}{to && `, ${to} to the next`}</span>
+              <div className="demo-choices">
+                <button type="button" className="demo-button" aria-label={`${state[id] === 'stopped' ? 'Start' : 'Stop'} ${id}`} disabled={state[id] === 'restarting'} onClick={() => toggle(id)}>{state[id] === 'stopped' ? 'Start' : 'Stop'}</button>
+                <button type="button" className="demo-button" aria-label={`Crash ${id}`} disabled={state[id] !== 'running'} onClick={() => crash(id)}>Crash</button>
               </div>
             </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-              <span style={{ fontFamily: 'var(--mono)', fontSize: 9, padding: '2px 7px', background: `${sCol[c.status]}18`, border: `1px solid ${sCol[c.status]}44`, color: sCol[c.status], borderRadius: 3 }}>
-                {c.status === 'restarting' ? '↻ restart' : c.status === 'running' ? '● running' : '○ stopped'}
-              </span>
-              <button data-h onClick={() => restart(c.id)}
-                style={{ fontFamily: 'var(--mono)', fontSize: 9, padding: '2px 8px', background: 'transparent', border: '1px solid var(--border)', color: 'var(--text2)', cursor: 'none', borderRadius: 3, transition: 'all .2s' }}
-                onMouseEnter={e => { e.target.style.borderColor = '#ffc142'; e.target.style.color = '#ffc142'; }}
-                onMouseLeave={e => { e.target.style.borderColor = 'var(--border)'; e.target.style.color = 'var(--text2)'; }}>↻</button>
-              <button data-h onClick={() => toggle(c.id)}
-                style={{ fontFamily: 'var(--mono)', fontSize: 9, padding: '2px 8px', background: 'transparent', border: '1px solid var(--border)', color: 'var(--text2)', cursor: 'none', borderRadius: 3, transition: 'all .2s' }}
-                onMouseEnter={e => { e.target.style.borderColor = c.status === 'running' ? '#ff3b5c' : '#00ff88'; e.target.style.color = c.status === 'running' ? '#ff3b5c' : '#00ff88'; }}
-                onMouseLeave={e => { e.target.style.borderColor = 'var(--border)'; e.target.style.color = 'var(--text2)'; }}>
-                {c.status === 'running' ? '⏹' : '▶'}
-              </button>
-            </div>
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <span style={{ fontFamily: 'var(--mono)', fontSize: 8, color: 'var(--text3)', width: 24 }}>CPU</span>
-            <div style={{ flex: 1, height: 2, background: 'var(--bg)', borderRadius: 2, overflow: 'hidden' }}>
-              <div style={{ height: '100%', width: `${c.cpu}%`, background: c.cpu > 70 ? '#ff3b5c' : c.cpu > 40 ? '#ffc142' : c.col, borderRadius: 2, transition: 'width .8s ease' }} />
-            </div>
-            <span style={{ fontFamily: 'var(--mono)', fontSize: 8, color: 'var(--text3)', width: 26, textAlign: 'right' }}>{Math.round(c.cpu)}%</span>
-            <span style={{ fontFamily: 'var(--mono)', fontSize: 8, color: 'var(--text3)', width: 40, textAlign: 'right' }}>{c.mem}MB</span>
-          </div>
-        </div>
-      ))}
-      <div style={{ background: 'rgba(3,6,12,0.78)', border: '1px solid var(--border)', borderRadius: 5, padding: '8px 12px', fontFamily: 'var(--mono)', fontSize: 10, lineHeight: 1.9, maxHeight: 90, overflowY: 'auto' }}>
-        {logs.map((l, i) => <div key={l.t + i} style={{ color: i === 0 ? '#00ff88' : 'var(--text3)' }}>{l.v}</div>)}
-      </div>
+          </li>
+        ))}
+      </ol>
+      <pre className="demo-panel inception-log" aria-label="Docker output">{log.join('\n')}</pre>
     </div>
   );
 }

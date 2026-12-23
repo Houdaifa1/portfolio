@@ -1,88 +1,66 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useMemo, useState } from 'react';
+import { OPS, pushSwap } from './engines/push-swap';
+import { useFrames } from './hooks';
 
-const randomStack = n => Array.from({ length: n }, (_, i) => i + 1).sort(() => Math.random() - .5);
+const SIZES = [5, 10, 25, 50, 100];
+
+function shuffled(size) {
+  const list = Array.from({ length: size }, (_, i) => i + 1);
+  for (let i = size - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [list[i], list[j]] = [list[j], list[i]];
+  }
+  return list;
+}
+
+const startList = [7, 2, 9, 4, 10, 1, 6, 3, 8, 5];
 
 export default function PushSwapGame({ active }) {
-  const [n, setN] = useState(8);
-  const [stackA, setStackA] = useState(() => randomStack(8));
-  const [stackB, setStackB] = useState([]);
-  const [ops, setOps] = useState([]);
+  const [numbers, setNumbers] = useState(startList);
+  const [step, setStep] = useState(0);
   const [running, setRunning] = useState(false);
-  const [opCount, setOpCount] = useState(0);
-  const [sorted, setSorted] = useState(false);
-  const tms = useRef([]);
+  const moves = useMemo(() => pushSwap(numbers), [numbers]);
+  const [a, b] = useMemo(() => {
+    const left = [...numbers], right = [];
+    for (const move of moves.slice(0, step)) OPS[move](left, right);
+    return [left, right];
+  }, [numbers, moves, step]);
+  const done = step === moves.length;
 
-  const reset = useCallback((size = n) => { tms.current.forEach(clearTimeout); tms.current = []; setStackA(randomStack(size)); setStackB([]); setOps([]); setOpCount(0); setSorted(false); setRunning(false); }, [n]);
-  useEffect(() => {
-    if (!active) reset();
-    return () => {
-      tms.current.forEach(clearTimeout);
-      tms.current = [];
-    };
-  }, [active, reset]);
+  const wait = useMemo(() => ({ time: 0 }), []);
+  useFrames(active && running && !done, (dt) => {
+    wait.time += dt;
+    // Longer lists move faster, so every size takes about ten seconds.
+    const each = Math.min(0.28, 10 / moves.length), jump = Math.floor(wait.time / each);
+    if (!jump) return;
+    wait.time -= jump * each;
+    setStep(now => Math.min(moves.length, now + jump));
+  });
 
-  const sort = () => {
-    if (running) return; setRunning(true); setSorted(false);
-    let A = [...stackA], B = []; const moves = [];
-    const doOp = (op, a, b) => moves.push({ op, A: [...a], B: [...b] });
-    const max = Math.max(...A), bits = max.toString(2).length;
-    for (let d = 0; d < bits && moves.length < 200; d++) {
-      const len = A.length;
-      for (let i = 0; i < len && moves.length < 200; i++) {
-        const top = A.shift();
-        if (((top) >> d) & 1) { B.unshift(top); doOp('pb', A, B); } else { A.push(top); doOp('ra', A, B); }
-      }
-      while (B.length && moves.length < 200) { A.unshift(B.shift()); doOp('pa', A, B); }
-    }
-    A.sort((a, b) => a - b); doOp('✓', A, []);
-    let delay = 0;
-    moves.forEach((m, i) => {
-      const t = setTimeout(() => {
-        setStackA([...m.A]); setStackB([...m.B]); setOps(o => [m.op, ...o.slice(0, 14)]); setOpCount(i + 1);
-        if (i === moves.length - 1) { setRunning(false); setSorted(true); }
-      }, delay);
-      tms.current.push(t); delay += 80;
-    });
-  };
-
-  const maxV = Math.max(...stackA, ...stackB, 1);
+  const shuffle = (size) => { setNumbers(shuffled(size)); setStep(0); setRunning(false); };
+  const sort = () => { if (done) setStep(0); setRunning(!running || done); };
+  const bars = (list, name) => (
+    <div>
+      <span>Stack {name}, {list.length}</span>
+      <div className="demo-panel push-bars">
+        {list.map(value => <i key={value} style={{ height: `${value / numbers.length * 100}%`, background: done && step ? '#7bd88f' : `hsl(${22 + value / numbers.length * 20} 88% ${38 + value / numbers.length * 34}%)` }} />)}
+      </div>
+    </div>
+  );
 
   return (
-    <div className="pushswap-game" style={{ width: '100%', maxWidth: 580, fontFamily: 'var(--mono)', fontSize: 11, display: 'flex', flexDirection: 'column', gap: 10 }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-        <span style={{ color: 'var(--text3)', fontSize: 8, letterSpacing: 2 }}>SIZE:</span>
-        {[5, 8, 12, 16].map(s => (
-          <button key={s} data-h onClick={() => { setN(s); reset(s); }}
-            style={{ fontFamily: 'var(--mono)', fontSize: 9, padding: '2px 10px', background: n === s ? 'rgba(0,212,255,.15)' : 'transparent', border: `1px solid ${n === s ? '#00d4ff' : 'var(--border)'}`, color: n === s ? '#00d4ff' : 'var(--text2)', cursor: 'none', transition: 'all .2s', borderRadius: 3 }}>{s}</button>
-        ))}
-        <button data-h onClick={() => reset()}
-          style={{ fontFamily: 'var(--mono)', fontSize: 9, padding: '2px 10px', background: 'transparent', border: '1px solid var(--border)', color: 'var(--text2)', cursor: 'none', borderRadius: 3, transition: 'all .2s' }}
-          onMouseEnter={e => { e.target.style.borderColor = '#ffc142'; e.target.style.color = '#ffc142'; }}
-          onMouseLeave={e => { e.target.style.borderColor = 'var(--border)'; e.target.style.color = 'var(--text2)'; }}>↺ shuffle</button>
-        <button data-h onClick={sort} disabled={running}
-          style={{ fontFamily: 'var(--mono)', fontSize: 9, padding: '2px 14px', background: running ? 'transparent' : 'rgba(0,255,136,.15)', border: `1px solid ${running ? 'var(--border)' : '#00ff88'}`, color: running ? 'var(--text3)' : '#00ff88', cursor: 'none', borderRadius: 3, transition: 'all .2s' }}>
-          {running ? `sorting… ${opCount} ops` : '▶ SORT'}
-        </button>
-        {sorted && <span style={{ color: '#00ff88', fontSize: 9 }}>✓ {opCount} ops</span>}
+    <div className="demo push">
+      <div className="demo-bar">
+        <div className="demo-choices" role="group" aria-label="How many numbers">
+          {SIZES.map(size => <button key={size} type="button" className="demo-button" aria-pressed={numbers.length === size} onClick={() => shuffle(size)}>{size}</button>)}
+          <button type="button" className="demo-button" onClick={() => shuffle(numbers.length)}>Shuffle</button>
+        </div>
+        <button type="button" className="demo-button is-main" onClick={sort}>{running && !done ? 'Pause' : done && step ? 'Sort again' : 'Sort'}</button>
       </div>
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-        {[{ label: 'Stack A', data: stackA }, { label: 'Stack B', data: stackB }].map(({ label, data }) => (
-          <div key={label}>
-            <div style={{ color: 'var(--text3)', fontSize: 8, letterSpacing: 2, marginBottom: 6 }}>{label} [{data.length}]</div>
-            <div style={{ background: 'rgba(3,6,12,0.78)', border: '1px solid var(--border)', borderRadius: 4, padding: '8px', minHeight: 90, display: 'flex', alignItems: 'flex-end', gap: 2 }}>
-              {data.length === 0
-                ? <span style={{ color: 'var(--text3)', fontSize: 9, margin: 'auto' }}>empty</span>
-                : data.slice(0, 16).map((v, i) => (
-                  <div key={i} style={{ flex: 1, minWidth: 5, height: `${Math.max(5, (v / maxV) * 75)}px`, background: i === 0 && !sorted ? '#00d4ff' : sorted ? '#00ff88' : `hsl(${200 + (v / maxV) * 80},70%,55%)`, borderRadius: '2px 2px 0 0', transition: 'height .12s,background .3s', boxShadow: i === 0 ? '0 0 6px rgba(0,212,255,.5)' : 'none' }} />
-                ))}
-            </div>
-          </div>
-        ))}
-      </div>
-      <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', maxHeight: 48, overflow: 'hidden' }}>
-        {ops.slice(0, 18).map((op, i) => (
-          <span key={i} style={{ fontFamily: 'var(--mono)', fontSize: 8, padding: '2px 6px', background: 'rgba(0,212,255,.07)', border: '1px solid rgba(0,212,255,.18)', color: i === 0 ? '#00d4ff' : 'var(--text3)', borderRadius: 3, flexShrink: 0 }}>{op}</span>
-        ))}
+      <div className="push-stacks" role="img" aria-label={`Stack A has ${a.length} numbers and stack B has ${b.length}`}>{bars(a, 'A')}{bars(b, 'B')}</div>
+      <div className="demo-bar">
+        <code className="push-moves">{moves.slice(Math.max(0, step - 12), step).join(' ') || 'pb, ra, rra, sa, pa'}</code>
+        <span>{step} / {moves.length} moves</span>
       </div>
     </div>
   );

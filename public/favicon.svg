@@ -1,4 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
-  <rect width="100" height="100" rx="20" fill="#080b14"/>
-  <text x="50" y="72" font-size="60" text-anchor="middle" fill="#00d4ff" font-family="monospace" font-weight="bold">H</text>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#0b0c0f"/><path fill="#fff" fill-rule="evenodd" d="M8 12h8v16h8V12h12a20 20 0 0 1 0 40H24V36h-8v16H8zM32 20v24h4a12 12 0 0 0 0-24z"/></svg>

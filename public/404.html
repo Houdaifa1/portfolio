@@ -5,17 +5,20 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Page not found | Houdaifa Drahm</title>
     <meta name="robots" content="noindex" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" href="/favicon.ico?v=2" sizes="16x16 32x32 48x48" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=2" />
     <style>
-      body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#060910;color:#c0d8f0;font-family:ui-monospace,Menlo,monospace;text-align:center;padding:24px}
-      a{color:#00d4ff}
+      * { margin: 0; box-sizing: border-box; }
+      body { display: grid; place-content: center; justify-items: start; min-height: 100vh; padding: 24px; color: #f4f4f2; background: #05060a url(/black-hole.webp) 74.5% 46% / cover no-repeat; font: 19px/1.5 'Helvetica Neue', Helvetica, Arial, sans-serif; }
+      @media (max-aspect-ratio: 1/1) { body { align-content: start; padding-top: 14vh; background: #05060a url(/black-hole-tall.webp) 50% 92% / auto 100% no-repeat; } }
+      h1 { font-size: clamp(38px, 9vw, 84px); line-height: 1; letter-spacing: -.045em; }
+      p { margin: 14px 0 26px; color: #d3d5d9; }
+      a { display: inline-block; padding: 14px 20px; color: #0a0a0a; background: #f4f4f2; border-radius: 7px; font-weight: 600; font-size: 16px; line-height: 18px; text-decoration: none; }
     </style>
   </head>
   <body>
-    <main>
-      <h1 style="color:#f0f6ff">404</h1>
-      <p>This page does not exist.</p>
-      <p><a href="https://houdaifa.dev/">Go to Houdaifa Drahm's portfolio</a></p>
-    </main>
+    <h1>Page not found</h1>
+    <p>There is nothing at this address.</p>
+    <a href="/">Go to the homepage</a>
   </body>
 </html>

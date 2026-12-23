@@ -1,446 +1,182 @@
-import { lazy, Suspense, useState, useEffect, useRef } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { projects } from '../data/projects';
+import { space } from '../space/current';
+import Orbit from './Orbit';
 
-const MinishellGame = lazy(() => import('./games/MinishellGame'));
-const DockerGame = lazy(() => import('./games/DockerGame'));
-const PhilosophersGame = lazy(() => import('./games/PhilosophersGame'));
-const WebservGame = lazy(() => import('./games/WebservGame'));
-const PushSwapGame = lazy(() => import('./games/PushSwapGame'));
-const SoLongGame = lazy(() => import('./games/SoLongGame'));
-const Cub3DGame = lazy(() => import('./games/Cub3DGame'));
-const NetPracticeGame = lazy(() => import('./games/NetPracticeGame'));
-const NetpongGallery = lazy(() => import('./games/NetpongGallery'));
+const LOAD = {
+  netpong: () => import('./games/NetpongGallery'),
+  crochet: () => import('./games/CrochetFilm'),
+  rotavise: () => import('./games/RotaviseFilm'),
+  minishell: () => import('./games/MinishellGame'),
+  inception: () => import('./games/DockerGame'),
+  philosophers: () => import('./games/PhilosophersGame'),
+  webserv: () => import('./games/WebservGame'),
+  pushswap: () => import('./games/PushSwapGame'),
+  solong: () => import('./games/SoLongGame'),
+  cub3d: () => import('./games/Cub3DGame'),
+  netpractice: () => import('./games/NetPracticeGame'),
+};
+const DEMOS = Object.fromEntries(Object.entries(LOAD).map(([name, load]) => [name, lazy(load)]));
+const indexOf = id => projects.findIndex(project => project.id === id);
+const after = ms => new Promise(done => setTimeout(done, ms));
+const inHash = () => { const id = location.hash.slice(1); return indexOf(id) < 0 ? null : id; };
 
-/* ─── Inject keyframes once into the document ────────────── */
-const CSS = `
-@keyframes _repo_pulse {
-  0%,100% { box-shadow: 0 0 6px 1px var(--ra), 0 0 0 0 var(--ra2); }
-  50%      { box-shadow: 0 0 16px 4px var(--ra), 0 0 0 3px var(--ra2); }
-}
-@keyframes _repo_march {
-  from { background-position: 0 0; }
-  to   { background-position: 48px 0; }
-}
-@keyframes _repo_slidein {
-  from { opacity:0; transform:translateY(8px) scale(.96); }
-  to   { opacity:1; transform:translateY(0) scale(1); }
-}
-@keyframes _repo_shimmer {
-  0%   { background-position: -300% center; }
-  100% { background-position:  300% center; }
-}
-@keyframes _pill_float {
-  0%,100% { transform: translateY(0); }
-  50%     { transform: translateY(-3px); }
-}
-@keyframes _arr_go {
-  0%,100% { transform: translateX(0) translateY(0); }
-  50%     { transform: translateX(3px) translateY(-3px); }
-}
-`;
-
-function InjectCSS() {
-  useEffect(() => {
-    const id = '__repo_styles__';
-    if (!document.getElementById(id)) {
-      const s = document.createElement('style');
-      s.id = id;
-      s.textContent = CSS;
-      document.head.appendChild(s);
-    }
-  }, []);
-  return null;
-}
-
-function toRGB(hex) {
-  const m = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
-  return m ? `${parseInt(m[1],16)},${parseInt(m[2],16)},${parseInt(m[3],16)}` : '0,212,255';
-}
-
-/* ─── Main repo button ───────────────────────────────────── */
-function RepoLink({ href, accent, label = 'SOURCE CODE', delay = 0 }) {
-  const [hov, setHov] = useState(false);
-  const rgb = toRGB(accent);
-
+function GitHubIcon() {
   return (
-    <a
-      href={href}
-      target="_blank"
-      rel="noopener noreferrer"
-      onMouseEnter={() => setHov(true)}
-      onMouseLeave={() => setHov(false)}
-      style={{
-        '--ra':  `rgba(${rgb},.5)`,
-        '--ra2': `rgba(${rgb},.18)`,
-        display:        'inline-flex',
-        alignItems:     'center',
-        gap:            9,
-        fontFamily:     'var(--mono)',
-        fontSize:       11,
-        fontWeight:     700,
-        letterSpacing:  2.5,
-        textTransform:  'uppercase',
-        textDecoration: 'none',
-        color:          accent,
-        padding:        '10px 20px',
-        border:         `1px solid rgba(${rgb},${hov ? .85 : .55})`,
-        borderRadius:   2,
-        background:     hov
-          ? `linear-gradient(135deg, rgba(${rgb},.18) 0%, rgba(${rgb},.06) 100%)`
-          : `rgba(${rgb},.07)`,
-        cursor:         'none',
-        position:       'relative',
-        overflow:       'hidden',
-        outline:        hov ? `2px solid rgba(${rgb},.25)` : '2px solid transparent',
-        outlineOffset:  '3px',
-        animation: `_repo_slidein .45s ${delay}ms both, _repo_pulse 2.6s ${delay}ms ease-in-out infinite`,
-        transition: 'background .2s, border-color .2s, outline-color .2s',
-      }}
-    >
-      {/* marching-ants top */}
-      {hov && (
-        <span style={{
-          position: 'absolute', top: 0, left: 0, right: 0, height: 1,
-          background: `repeating-linear-gradient(90deg, ${accent} 0px, ${accent} 10px, transparent 10px, transparent 20px)`,
-          backgroundSize: '48px 1px',
-          animation: '_repo_march .45s linear infinite',
-          pointerEvents: 'none',
-        }}/>
-      )}
-      {/* marching-ants bottom */}
-      {hov && (
-        <span style={{
-          position: 'absolute', bottom: 0, left: 0, right: 0, height: 1,
-          background: `repeating-linear-gradient(90deg, ${accent} 0px, ${accent} 10px, transparent 10px, transparent 20px)`,
-          backgroundSize: '48px 1px',
-          animation: '_repo_march .45s linear infinite reverse',
-          pointerEvents: 'none',
-        }}/>
-      )}
-
-      {/* GitHub icon */}
-      <svg width="14" height="14" viewBox="0 0 16 16"
-        style={{ fill: accent, flexShrink: 0, filter: hov ? `drop-shadow(0 0 4px ${accent})` : 'none', transition: 'filter .2s' }}>
-        <path fillRule="evenodd" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53
-          5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49
-          -2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01
-          1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07
-          -1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02
-          .08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09
-          2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82
-          1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0
-          1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8
-          c0-4.42-3.58-8-8-8z"/>
-      </svg>
-
-      {/* ── FIXED: shimmer text — color always visible ── */}
-      <span style={{
-        position:             'relative',
-        color:                accent,
-        backgroundImage:      hov ? `linear-gradient(90deg, ${accent} 20%, #fff 50%, ${accent} 80%)` : 'none',
-        backgroundSize:       '300% auto',
-        WebkitBackgroundClip: hov ? 'text' : 'unset',
-        backgroundClip:       hov ? 'text' : 'unset',
-        WebkitTextFillColor:  hov ? 'transparent' : accent,
-        animation:            hov ? '_repo_shimmer 1.4s linear infinite' : 'none',
-      }}>
-        {label}
-      </span>
-
-      {/* arrow */}
-      <span style={{
-        fontSize: 13, lineHeight: 1, display: 'inline-block', color: accent,
-        filter:    hov ? `drop-shadow(0 0 4px ${accent})` : 'none',
-        animation: hov ? '_arr_go .55s ease-in-out infinite' : 'none',
-        transition: 'filter .2s',
-      }}>↗</span>
-    </a>
+    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+      <path fillRule="evenodd" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z" />
+    </svg>
   );
 }
 
-/* ─── Core-42 pill grid ──────────────────────────────────── */
-function CoreRepoGrid({ repos, accent }) {
+function Project({ project, open, active, onClose }) {
+  const { id, demo, name, tags, text, live, page, repo, repos, image, alt, room } = project;
+  const Demo = DEMOS[demo];
+
   return (
-    <>
-      <div style={{
-        marginTop: 20, paddingTop: 16,
-        borderTop: '1px solid rgba(40,70,110,0.3)',
-        fontFamily: 'var(--mono)', fontSize: 9, letterSpacing: 2,
-        color: '#3a5470', marginBottom: 10, textTransform: 'uppercase',
-      }}>Repositories</div>
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 7 }}>
-        {repos.map(({ label, href }, i) => (
-          <CorePill key={label} href={href} label={label} delay={i * 50} />
-        ))}
+    <article id={id} className={`project ${demo || image ? '' : 'is-text'}`} aria-labelledby={`${id}-name`} hidden={!open} tabIndex={-1}>
+      <button type="button" className="project-close" aria-label="Close, back to all projects" onClick={onClose}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5l11 11m0-11l-11 11" /></svg></button>
+      <div className="project-lead">
+        <h3 id={`${id}-name`}>{name}</h3>
+        <p>{text}</p>
       </div>
-    </>
-  );
-}
-
-function CorePill({ href, label, delay }) {
-  const [hov, setHov] = useState(false);
-  return (
-    <a href={href} target="_blank" rel="noopener noreferrer"
-      onMouseEnter={() => setHov(true)} onMouseLeave={() => setHov(false)}
-      style={{
-        display: 'inline-flex', alignItems: 'center', gap: 5,
-        fontFamily: 'var(--mono)', fontSize: 9, fontWeight: 700,
-        letterSpacing: 1.8, textTransform: 'uppercase', textDecoration: 'none',
-        padding: '6px 12px', borderRadius: 2,
-        color:       hov ? '#00d4ff' : '#4a7a9b',
-        background:  hov ? 'rgba(0,212,255,0.1)' : 'rgba(20,40,70,0.5)',
-        border:      hov ? '1px solid rgba(0,212,255,.55)' : '1px solid rgba(40,80,120,.4)',
-        boxShadow:   hov ? '0 0 12px rgba(0,212,255,.3)' : 'none',
-        cursor: 'none',
-        animation: `_pill_float ${2.2 + (delay * 0.004)}s ${delay}ms ease-in-out infinite`,
-        transition: 'color .15s, background .15s, border-color .15s, box-shadow .15s',
-      }}>
-      <svg width="9" height="9" viewBox="0 0 16 16"
-        style={{ fill: hov ? '#00d4ff' : '#4a7a9b', transition: 'fill .15s', flexShrink: 0 }}>
-        <path fillRule="evenodd" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53
-          5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49
-          -2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01
-          1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07
-          -1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02
-          .08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09
-          2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82
-          1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0
-          1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8
-          c0-4.42-3.58-8-8-8z"/>
-      </svg>
-      {label}
-    </a>
-  );
-}
-
-function ProjectDemo({ Demo, active, accent }) {
-  const container = useRef(null);
-  const [load, setLoad] = useState(false);
-
-  useEffect(() => {
-    if (typeof IntersectionObserver !== 'function') {
-      setLoad(true);
-      return;
-    }
-
-    const observer = new IntersectionObserver(([entry]) => {
-      if (entry.isIntersecting) {
-        setLoad(true);
-        observer.disconnect();
-      }
-    }, { rootMargin: '600px 0px' });
-    observer.observe(container.current);
-    return () => observer.disconnect();
-  }, []);
-
-  return (
-    <div ref={container} className="project-demo" style={{ background:'rgba(6,10,20,0.72)', padding:'48px 40px', display:'flex', alignItems:'center', justifyContent:'center', minHeight:320, position:'relative', overflow:'hidden' }}>
-      <div style={{ position:'absolute', inset:0, background:`radial-gradient(ellipse at center,${accent}06 0%,transparent 70%)`, pointerEvents:'none' }} />
-      <div style={{ width:'100%', maxWidth:560 }}>
-        {load && <Suspense fallback={null}><Demo active={active} /></Suspense>}
+      {demo && (
+        <div className="project-demo" style={{ '--wide': `${room[0]}px`, '--tall': `${room[1]}px` }}>
+          {open && <Suspense fallback={null}><Demo active={active} /></Suspense>}
+        </div>
+      )}
+      {image && <a className="project-shot" href={live} aria-label={`Open ${name}`}><img src={image} alt={alt} width="1280" height="800" loading="lazy" /></a>}
+      <div className="project-more">
+        <p className="project-tags">{tags.join(', ')}</p>
+        <p className="project-links">
+          {live && <a className="button" href={live}>Visit the site</a>}
+          {repo && <a className={live ? 'button is-quiet' : 'button'} href={repo} aria-label={`${name} source code on GitHub`}><GitHubIcon />Source code</a>}
+          {page && <a className="text-link" href={page} aria-label={`How ${name} works`}>How it works</a>}
+        </p>
+        {repos && (
+          <ul className="project-repos" aria-label="Repositories">
+            {repos.map(({ label, href }) => <li key={label}><a href={href}>{label}</a></li>)}
+          </ul>
+        )}
       </div>
-    </div>
+    </article>
   );
 }
 
-/* ─── Projects section ───────────────────────────────────── */
 export default function Projects() {
-  const [visibleIds, setVisibleIds] = useState(() => new Set());
-  const cardRefs = useRef({});
+  const dialog = useRef(null), page = useRef(null), orbit = useRef(null), section = useRef(null);
+  const turn = useRef(0), shown = useRef(null);
+  const [current, setCurrent] = useState(null);
+  const [active, setActive] = useState(false);
 
-  useEffect(() => {
-    if (typeof IntersectionObserver !== 'function') {
-      setVisibleIds(new Set(Object.keys(cardRefs.current)));
+  // Waits until the demo of a project is really on the page, but never for long.
+  const mounted = async (id) => {
+    const { demo } = projects[indexOf(id)];
+    if (!demo) return;
+    await Promise.race([LOAD[demo](), after(400)]).catch(() => {});
+    const inner = document.getElementById(id).querySelector('.project-demo');
+    for (let i = 0; i < 25 && !inner.firstElementChild; i++) await after(16);
+  };
+
+  // Shows one project, or none. A new call takes over from the one before it, wherever that was.
+  // Only opacity and transform change, so the graphics card does it alone and nothing waits.
+  const show = useCallback(async (id) => {
+    const before = shown.current, box = dialog.current, root = document.documentElement;
+    if (before === id) return;
+    const ticket = ++turn.current, late = () => turn.current !== ticket;
+    shown.current = id;
+    setActive(false);
+    if (id && !box.open) {
+      root.style.setProperty('--bar', `${innerWidth - root.clientWidth}px`);
+      // Browsers from before 2022 have no dialogs. They get the same page, only simpler.
+      if (box.showModal) box.showModal();
+      else box.setAttribute('open', '');
+    }
+    box.classList.remove('is-shown');
+    root.classList.toggle('in-project', Boolean(id));
+    root.classList.remove('is-settled');
+    if (before) await after(120);
+    if (late()) return;
+
+    if (!id) {
+      setCurrent(null);
+      if (box.close) box.close();
+      else box.removeAttribute('open');
+      orbit.current.focus(indexOf(before));
       return;
     }
-
-    const observers = {};
-    const threshold = window.innerWidth < 768 ? 0.2 : 0.45;
-    Object.keys(cardRefs.current).forEach(id => {
-      const el = cardRefs.current[id];
-      if (!el) return;
-      const obs = new IntersectionObserver(([e]) => {
-        setVisibleIds(current => {
-          const next = new Set(current);
-          if (e.isIntersecting) next.add(id);
-          else next.delete(id);
-          return next;
-        });
-      }, { threshold });
-      obs.observe(el);
-      observers[id] = obs;
-    });
-    return () => Object.values(observers).forEach(o => o.disconnect());
+    setCurrent(id);
+    await mounted(id);
+    if (late()) return;
+    orbit.current.go(indexOf(id), true);
+    page.current.scrollTop = 0;
+    setActive(true);
+    // The first picture of the demo is drawn before it is shown.
+    await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
+    if (late()) return;
+    box.classList.add('is-shown');
+    document.getElementById(id).focus({ preventScroll: true });
+    await after(320);
+    if (!late()) root.classList.add('is-settled');
   }, []);
 
-  const GH = 'https://github.com/Houdaifa1';
+  const open = useCallback((id) => {
+    const inside = history.state?.project;
+    history[inside ? 'replaceState' : 'pushState']({ project: true }, '', `#${id}`);
+    show(id);
+  }, [show]);
 
-  const projects = [
-    {
-      id: 'trans', num: '01', name: 'ft_transcendence', type: 'Full Stack / Real Time / DevOps',
-      tags: ['NestJS','TypeScript','Socket.io','JWT','Docker','GitHub Actions','DigitalOcean','PostgreSQL','React'],
-      desc: 'NETPONG is a deployed multiplayer air hockey platform with four themed arenas. I worked with NestJS services, Socket.io game rooms, JWT authentication, leaderboards, live chat, and a GitHub Actions deployment pipeline.',
-      Demo: NetpongGallery, badge: '🎮 LIVE GALLERY', accent: '#c084fc',
-      repo: 'https://github.com/fttranscendenceorganization/ft_transcendence',
-    },
-    {
-      id: 'mini', num: '02', name: 'Minishell', type: 'Systems / C / Unix',
-      tags: ['C','POSIX','Unix Signals','Bash','Process Management'],
-      desc: 'A Unix shell written in C with tokenization, parsing, command execution, pipelines, heredocs, I/O redirection, environment expansion, and signal handling.',
-      Demo: MinishellGame, badge: '⌨ LIVE SHELL', accent: '#00d4ff',
-      repo: `${GH}/minishell`,
-    },
-    {
-      id: 'incep', num: '03', name: 'Inception', type: 'DevOps / Docker / Infrastructure',
-      tags: ['Docker Compose','Nginx','TLS/SSL','MariaDB','WordPress'],
-      desc: 'A multi-container Docker Compose environment with Nginx TLS termination, MariaDB persistence, WordPress, isolated services, and custom bridge networking.',
-      Demo: DockerGame, badge: '🐳 LIVE CONTAINERS', accent: '#00d4ff',
-      repo: `${GH}/inception`,
-    },
-    {
-      id: 'philo', num: '04', name: 'Philosophers', type: 'Concurrency / C / Systems',
-      tags: ['C','pthreads','Mutexes','Semaphores','Deadlock Prevention'],
-      desc: 'Concurrent dining philosophers simulation using pthreads and mutexes. Guarantees deadlock-free and starvation-free execution. Zero data races under extended stress testing.',
-      Demo: PhilosophersGame, badge: '🍝 VISUALIZE', accent: '#5ab4d6',
-      repo: `${GH}/philosophers`,
-    },
-    {
-      id: 'web', num: '05', name: 'Webserv', type: 'Systems / C++ / Networking',
-      tags: ['C++','HTTP/1.1','poll()/select()','CGI','TCP Sockets'],
-      desc: 'An HTTP/1.1 server written in C++ without external libraries. It uses poll() or select() for concurrent connections and supports GET, POST, DELETE, chunked encoding, and CGI.',
-      Demo: WebservGame, badge: '🌐 HTTP REQUESTS', accent: '#00d4ff',
-      repo: `${GH}/webserv`,
-    },
-    {
-      id: 'push', num: '06', name: 'Push_swap', type: 'Algorithms / C / Sorting',
-      tags: ['C','Radix Sort','Stack Operations','Algorithm Optimization'],
-      desc: 'Sorts integers across two stacks using only push, swap, and rotate operations. The visualizer shows each radix-sort operation as it runs.',
-      Demo: PushSwapGame, badge: '📊 SORT VISUALIZER', accent: '#7ec8e3',
-      repo: `${GH}/push_swap`,
-    },
-    {
-      id: 'solong', num: '07', name: 'so_long', type: 'Graphics / C / MinilibX / Game Dev',
-      tags: ['C','MinilibX','2D Graphics','Game Loop','Map Parsing'],
-      desc: '2D tile-based game in C using MinilibX. Collect all coins then reach the exit. Custom map parsing, sprite rendering, keyboard event loop. Playable right here.',
-      Demo: SoLongGame, badge: '🕹 PLAY NOW', accent: '#00d4ff',
-      repo: `${GH}/so_long`,
-    },
-    {
-      id: 'cub3d', num: '08', name: 'cub3D', type: 'Graphics / C / Raycasting',
-      tags: ['C','Raycasting','MinilibX','3D Math','OpenGL concepts'],
-      desc: 'A C raycasting engine inspired by early first-person games. It renders a 3D view from a 2D map using camera-plane DDA, with a minimap and smooth movement.',
-      Demo: Cub3DGame, badge: '🎲 3D RAYCASTER', accent: '#5ab4d6',
-      repo: `${GH}/cub3d`,
-    },
-    {
-      id: 'net', num: '09', name: 'NetPractice', type: 'Networking / TCP/IP / Subnetting',
-      tags: ['TCP/IP','Subnetting','CIDR','Routing','IPv4'],
-      desc: 'Mastered TCP/IP through 10 levels of progressively complex network configuration. Covers subnetting, CIDR notation, routing tables, troubleshooting. Interactive calculator below.',
-      Demo: NetPracticeGame, badge: '🌐 SUBNET CALC', accent: '#00d4ff',
-      repo: null,
-    },
-    {
-      id: 'core', num: '10', name: 'Core 42 Projects', type: 'C / C++ / Systems',
-      tags: ['C','C++','Libft','ft_printf','Get_Next_Line','Born2beroot','OOP','STL'],
-      desc: 'Libft, ft_printf, Get_Next_Line, Born2beroot, and C++ Modules 00 through 09. The work covers buffered I/O, Linux hardening, OOP, templates, STL, polymorphism, and exceptions.',
-      Demo: null, badge: null, accent: '#4a6480',
-      repo: null,
-      coreRepos: [
-        { label: 'LIBFT',         href: `${GH}/libft` },
-        { label: 'FT_PRINTF',     href: `${GH}/ft_printf` },
-        { label: 'GET_NEXT_LINE', href: `${GH}/get_next_line` },
-        { label: 'MINITALK',      href: `${GH}/minitalk` },
-        { label: 'CPP·00',        href: `${GH}/cpp00` },
-        { label: 'CPP·01',        href: `${GH}/cpp01` },
-        { label: 'CPP·02',        href: `${GH}/cpp02` },
-        { label: 'CPP·03',        href: `${GH}/cpp03` },
-        { label: 'CPP·04',        href: `${GH}/cpp04` },
-        { label: 'CPP·05',        href: `${GH}/cpp05` },
-        { label: 'CPP·06',        href: `${GH}/cpp06` },
-        { label: 'CPP·07',        href: `${GH}/cpp07` },
-        { label: 'CPP·08',        href: `${GH}/cpp08` },
-        { label: 'CPP·09',        href: `${GH}/cpp09` },
-      ],
-    },
-  ];
+  const close = useCallback(() => {
+    // The browser's back button does the same thing.
+    if (history.state?.project) history.back();
+    else { history.replaceState(null, '', '#projects'); show(null); }
+  }, [show]);
+
+  useEffect(() => {
+    const follow = () => show(inHash());
+    // After a tap or a click, no ring is drawn around the slide that gets the focus back.
+    const hand = e => document.documentElement.classList.toggle('by-hand', e.type === 'pointerdown');
+    addEventListener('popstate', follow);
+    addEventListener('pointerdown', hand, true);
+    addEventListener('keydown', hand, true);
+    if (inHash()) {
+      section.current.scrollIntoView({ behavior: 'instant' });
+      follow();
+    }
+    return () => {
+      removeEventListener('pointerdown', hand, true);
+      removeEventListener('keydown', hand, true);
+      removeEventListener('popstate', follow);
+    };
+  }, [show]);
+
+  // The demo of the project in front, or under the pointer, is loaded before it is asked for.
+  const prepare = useCallback((id) => { if (space.current?.on) LOAD[projects[indexOf(id)].demo]?.().catch(() => {}); }, []);
+
+  const beside = by => projects[(indexOf(current) + by + projects.length) % projects.length];
 
   return (
-    <section id="projects" className="projects-section" style={{ padding: '120px 0', background: 'transparent', zIndex: 2 }}>
-      <InjectCSS />
-      <div style={{ padding: '0 24px' }}>
-
-        {/* Header */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 20, marginBottom: 80 }} className="reveal">
-          <span style={{ fontFamily: 'var(--mono)', fontSize: 11, color: '#00d4ff', letterSpacing: 2 }}>02</span>
-          <h2 style={{ fontFamily: 'var(--display)', fontSize: 'clamp(36px,5vw,64px)', fontWeight: 800, letterSpacing: -2, color: '#f0f6ff' }}>Projects</h2>
-          <div style={{ flex: 1, maxWidth: 200, height: 1, background: 'var(--border)' }} />
-          <span style={{ fontFamily: 'var(--mono)', fontSize: 10, color: '#4a6480', letterSpacing: 2 }}>{projects.length} PROJECTS</span>
+    <section ref={section} id="projects" className="projects">
+      <h2>Projects</h2>
+      <Orbit api={orbit} onOpen={open} onNear={prepare} />
+      <dialog ref={dialog} className="projects-open" aria-label="Project" onCancel={(e) => { e.preventDefault(); close(); }}
+        onClick={(e) => { if (e.target === page.current) close(); }}>
+        {current && (
+          <div className="projects-bar">
+            <button type="button" aria-label={`Previous project, ${beside(-1).name}`} onClick={() => open(beside(-1).id)}>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5L8 12l6.5 6.5" /></svg><span>{beside(-1).name}</span>
+            </button>
+            {/* The black hole itself, small and above the project. */}
+            <button type="button" className="projects-close" onClick={close} onPointerEnter={() => space.current?.call(true)} onPointerLeave={() => space.current?.call(false)}>All projects</button>
+            <button type="button" aria-label={`Next project, ${beside(1).name}`} onClick={() => open(beside(1).id)}>
+              <span>{beside(1).name}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 5.5L16 12l-6.5 6.5" /></svg>
+            </button>
+          </div>
+        )}
+        <div ref={page} className="projects-page">
+          {projects.map(project => <Project key={project.id} project={project} open={current === project.id} active={active && current === project.id} onClose={close} />)}
         </div>
-
-        {/* Cards */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 32 }}>
-          {projects.map((proj, idx) => {
-            const isEven = idx % 2 === 0;
-            const isActive = visibleIds.has(proj.id);
-            const demo = proj.Demo && <ProjectDemo Demo={proj.Demo} active={isActive} accent={proj.accent} />;
-
-            return (
-              <article key={proj.id} ref={el => cardRefs.current[proj.id] = el}
-                className="project-card reveal"
-                style={{
-                  transitionDelay: `${idx * 80}ms`,
-                  display: 'grid',
-                  gridTemplateColumns: proj.Demo
-                    ? (isEven ? '1fr 1.5fr' : '1.5fr 1fr') : '1fr',
-                  gap: 0, borderRadius: 14, backdropFilter: 'blur(12px)',
-                  border: `1px solid ${isActive && proj.Demo ? proj.accent + '30' : 'var(--border)'}`,
-                  overflow: 'hidden', position: 'relative',
-                  transition: 'border-color .4s ease',
-                }}>
-
-                {!isEven && demo}
-
-                {/* Info column */}
-                <div className="project-info" style={{ padding:'48px 40px', background:'rgba(8,14,26,0.72)', display:'flex', flexDirection:'column', justifyContent:'center' }}>
-                  <div style={{ display:'flex', alignItems:'center', gap:10, marginBottom:16 }}>
-                    <span style={{ fontFamily:'var(--mono)', fontSize:11, color:proj.accent, opacity:.6, letterSpacing:2 }}>{proj.num}</span>
-                    {proj.badge && (
-                      <span style={{ fontFamily:'var(--mono)', fontSize:8, color:proj.accent, letterSpacing:1.5, background:`${proj.accent}10`, border:`1px solid ${proj.accent}30`, padding:'3px 10px' }}>
-                        {proj.badge}
-                      </span>
-                    )}
-                  </div>
-                  <h3 style={{ fontFamily:'var(--display)', fontSize:'clamp(22px,3vw,34px)', fontWeight:800, letterSpacing:-1, color:'#f0f6ff', marginBottom:8, lineHeight:1.1 }}>
-                    {proj.name}
-                  </h3>
-                  <div className="project-type" style={{ fontFamily:'var(--mono)', fontSize:11, color:'#6a90b0', letterSpacing:1, marginBottom:18, textTransform:'uppercase' }}>
-                    {proj.type}
-                  </div>
-                  <p className="project-description" style={{ fontSize:17, lineHeight:1.88, color:'#a8c4dc', marginBottom:24, maxWidth:480 }}>
-                    {proj.desc}
-                  </p>
-                  <div style={{ display:'flex', flexWrap:'wrap', gap:5 }}>
-                    {proj.tags.map(t => (
-                      <span key={t} style={{ fontFamily:'var(--mono)', fontSize:10, padding:'5px 12px', background:`${proj.accent}12`, border:`1px solid ${proj.accent}35`, color:proj.accent+'cc', letterSpacing:.3 }}>
-                        {t}
-                      </span>
-                    ))}
-                  </div>
-                  {proj.repo && (
-                    <div style={{ marginTop: 22 }}>
-                      <RepoLink href={proj.repo} accent={proj.accent} label="SOURCE CODE" delay={idx * 60} />
-                    </div>
-                  )}
-                  {proj.coreRepos && (
-                    <CoreRepoGrid repos={proj.coreRepos} accent={proj.accent} />
-                  )}
-                </div>
-
-                {isEven && demo}
-              </article>
-            );
-          })}
-        </div>
-      </div>
+      </dialog>
     </section>
   );
 }
