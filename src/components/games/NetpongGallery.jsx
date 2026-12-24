@@ -45,9 +45,9 @@ export default function NetpongGallery({ active }) {
   const [result, setResult] = useState('');
 
   useEffect(() => { game.current = new Pong(canvas.current, setResult); }, []);
-  useSharpCanvas(canvas, () => {});
+  useSharpCanvas(canvas, () => {}, 3);
 
-  // The computer plays both sides until a visitor takes the left one.
+  // The computer plays both sides until a visitor takes the right one.
   useFrames(active && playing, (dt) => {
     const pong = game.current;
     pong.frame(dt * 1000, false);
@@ -82,7 +82,7 @@ export default function NetpongGallery({ active }) {
   const aim = (e) => {
     const box = canvas.current.getBoundingClientRect();
     const lift = e.pointerType === 'touch' ? 40 : 0;
-    game.current.aim((e.clientX - box.left) / box.width * 1080 - 40 + lift, (e.clientY - box.top) / box.height * 668 - 34);
+    game.current.aim((e.clientX - box.left) / box.width * 1080 - 40 - lift, (e.clientY - box.top) / box.height * 668 - 34);
     idle.current = 0;
   };
 
@@ -97,13 +97,13 @@ export default function NetpongGallery({ active }) {
     <div className="netpong">
       <Screens folder="/work/netpong" screens={SCREENS} start="home" label="NETPONG screens" play playing={playing} onPick={pick}>
         <div className={`pong ${playing ? '' : 'is-away'}`} inert={playing ? undefined : ''}>
-          <canvas ref={canvas} className="pong-canvas" role="img" aria-label="NETPONG air hockey. Move the pointer to control the left player."
+          <canvas ref={canvas} className="pong-canvas" role="img" aria-label="NETPONG air hockey. Move the pointer to control the right player."
             style={{ touchAction: human ? 'none' : 'pan-y' }}
             onPointerMove={(e) => { if (e.pointerType === 'mouse' && !human) take(); if (game.current.human) aim(e); }}
             onPointerDown={(e) => { if (human && !result) aim(e); }}
             onClick={(e) => { take(); aim(e); }} />
           {!human && <button type="button" className="stage-button" onClick={take}>
-            <span className="keys-only">You are the left player. Move in to play</span>
+            <span className="keys-only">You are the right player. Move in to play</span>
             <span className="touch-only">Tap to play</span>
           </button>}
           {result && <button type="button" className="stage-button" onClick={take}>{result} Play again</button>}

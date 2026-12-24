@@ -161,7 +161,7 @@ export default function Orbit({ onOpen, onNear, api }) {
         {projects.map((project, i) => (
           <a key={project.id} ref={(node) => { slides.current[i] = node; }} className="slide" href={`#${project.id}`} draggable="false"
             tabIndex={i === front ? 0 : -1} aria-label={i === front ? `Open ${project.name}` : `Bring ${project.name} to the front`} title={i === front ? undefined : project.name} onPointerEnter={() => onNear(project.id)} onPointerDown={() => onNear(project.id)} onClick={e => pick(e, i)}>
-            <img src={`/work/slides/${project.id}.webp`} srcSet={`/work/slides/small/${project.id}.webp 720w, /work/slides/${project.id}.webp 1120w`} sizes="(max-width: 780px) 58vw, 880px" alt={`${project.name}: ${project.line}`} width="1120" height="700" loading="lazy" decoding="async" draggable="false" />
+            <img src={`/work/slides/${project.id}.webp?v=2`} srcSet={`/work/slides/small/${project.id}.webp?v=2 720w, /work/slides/${project.id}.webp?v=2 1120w`} sizes="(max-width: 780px) 58vw, 880px" alt={`${project.name}: ${project.line}`} width="1120" height="700" loading="lazy" decoding="async" draggable="false" />
             {i === front && <span className="slide-open" aria-hidden="true">{project.action ?? 'Open'}</span>}
           </a>
         ))}

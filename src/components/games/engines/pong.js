@@ -72,8 +72,8 @@ export class Pong {
     p.ty = m.ty;
   }
   aim(x, y) {
-    const p = this.s.l;
-    p.tx = Math.max(45, Math.min(455, x));
+    const p = this.s.r;
+    p.tx = Math.max(545, Math.min(955, x));
     p.ty = Math.max(45, Math.min(555, y));
   }
   goal() {
@@ -88,8 +88,8 @@ export class Pong {
       sp = 18 * (dt / 16),
       as = sp * (this.easy ? 0.55 : 0.7),
       k = dt / 16;
-    this.think('r', dt);
-    if (!this.human) this.think('l', dt);
+    this.think('l', dt);
+    if (!this.human) this.think('r', dt);
     const go = (p, v) => {
       const dx = p.tx - p.x,
         dy = p.ty - p.y,
@@ -102,8 +102,8 @@ export class Pong {
         p.y += (dy / d) * v;
       }
     };
-    go(s.l, this.human ? sp : as);
-    go(s.r, as);
+    go(s.l, as);
+    go(s.r, this.human ? sp : as);
     b.x += b.vx * k;
     b.y += b.vy * k;
     if (b.y <= 25) {
@@ -159,13 +159,13 @@ export class Pong {
     const { sl, sr } = this.s;
     if (sl < 10 && sr < 10) return;
     this.over = true;
-    const won = sl > sr,
+    const won = sr > sl,
       xp = Math.max(10, 20 + Math.abs(sl - sr) * 5);
     if (this.human)
       this.say(
         won
-          ? `You win ${sl} to ${sr}. On the server that is worth ${xp} XP.`
-          : `The computer wins ${sr} to ${sl}. You still get ${sl * 0.5} XP.`,
+          ? `You win ${sr} to ${sl}. On the server that is worth ${xp} XP.`
+          : `The computer wins ${sl} to ${sr}. You still get ${sr * 0.5} XP.`,
       );
     else this.start();
   }

@@ -470,52 +470,241 @@ function mallet(c, k, side, m, hit) {
   K[side](c, m);
   c.restore();
 }
-// Same layout as the original drawTable: outline, dashed centre line, circle of 80, glowing goal bars.
-function paintArena(c, k) {
-  const K = CAST[k];
-  c.fillStyle = '#000';
-  c.fillRect(-60, -60, 1120, 720);
-  c.fillStyle = K.bed;
-  c.fillRect(0, 0, 1000, 600);
-  const g = c.createRadialGradient(500, 300, 20, 500, 300, 560);
-  g.addColorStop(0, `rgba(${K.glow},.17)`);
-  g.addColorStop(1, 'rgba(0,0,0,.45)');
-  c.fillStyle = g;
-  c.fillRect(0, 0, 1000, 600);
-  c.strokeStyle = K.line;
-  c.lineWidth = 4;
-  c.shadowColor = K.line;
-  c.shadowBlur = 14;
-  c.strokeRect(0, 0, 1000, 600);
-  c.setLineDash([15, 15]);
-  c.beginPath();
-  c.moveTo(500, 0);
-  c.lineTo(500, 600);
-  c.stroke();
-  c.setLineDash([]);
-  c.beginPath();
-  c.arc(500, 300, 80, 0, 7);
-  c.stroke();
-  for (const s of [0, 1]) {
-    const x = s ? 1000 : 0,
-      n = c.createRadialGradient(x, 300, 0, x, 300, 190);
-    c.shadowBlur = 0;
-    n.addColorStop(0, K.gl + 'AA');
-    n.addColorStop(1, K.gl + '00');
-    c.fillStyle = n;
-    c.save();
+// The floor of each arena. Every shape is a path, so it is as sharp as the screen.
+const dice = (n) => () => ((n = (n * 16807) % 2147483647) - 1) / 2147483646;
+const SUITS = [
+  'M0-15C9-6 15 0 15 6C15 13 6 14 2 8C2 13 4 15 6 17H-6C-4 15-2 13-2 8C-6 14-15 13-15 6C-15 0-9-6 0-15Z',
+  'M0 16C-10 7-16 1-16-6C-16-15-4-16 0-7C4-16 16-15 16-6C16 1 10 7 0 16Z',
+  'M0-17L12 0L0 17L-12 0Z',
+  'M0-16A7.5 7.5 0 0 1 6-4A7.5 7.5 0 1 1 2 8C2 13 4 15 6 17H-6C-4 15-2 13-2 8A7.5 7.5 0 1 1-6-4A7.5 7.5 0 0 1 0-16Z',
+];
+const FLOOR = {
+  Joker(c) {
+    const w = 100, h = 150;
+    for (let i = -1; i <= 10; i++)
+      for (let j = -1; j <= 8; j++) {
+        const x = i * w + (j % 2 ? w / 2 : 0), y = (j * h) / 2;
+        c.beginPath();
+        c.moveTo(x, y - h / 2);
+        c.lineTo(x + w / 2, y);
+        c.lineTo(x, y + h / 2);
+        c.lineTo(x - w / 2, y);
+        c.closePath();
+        const tone = (((i + (j >> 1)) % 3) + 3) % 3;
+        c.fillStyle = j % 2 ? 'rgba(34,197,94,.075)' : ['rgba(168,85,247,.2)', 'rgba(126,34,206,.13)', 'rgba(168,85,247,.09)'][tone];
+        c.fill();
+        c.strokeStyle = 'rgba(216,180,254,.17)';
+        c.lineWidth = 1.2;
+        c.stroke();
+        if (j % 2) continue;
+        c.save();
+        c.translate(x, y);
+        ink(c, SUITS[(((i + j) % 4) + 4) % 4], 'rgba(216,180,254,.16)');
+        c.restore();
+      }
+  },
+  Soul(c) {
+    const r = 50;
+    for (let j = 0; j <= 27; j++)
+      for (let i = -1; i <= 11; i++) {
+        const x = i * r * 2 + (j % 2 ? r : 0), y = j * r * 0.5;
+        dot(c, x, y, r, (i + j) % 5 ? '#17192a' : '#241f29');
+        c.lineWidth = 1.5;
+        for (const [k, a] of [[1, 0.34], [0.74, 0.22], [0.48, 0.15], [0.22, 0.12]]) {
+          c.strokeStyle = `rgba(222,178,98,${a})`;
+          c.beginPath();
+          c.arc(x, y, r * k - 1, 0, 7);
+          c.stroke();
+        }
+      }
+  },
+  Zombie(c) {
+    const rnd = dice(77), nx = 10, ny = 6, P = [];
+    for (let j = 0; j <= ny; j++)
+      for (let i = 0; i <= nx; i++)
+        P.push([(i + (rnd() - 0.5) * 0.52 + (j % 2 ? 0.22 : -0.22)) * (1000 / nx), (j + (rnd() - 0.5) * 0.4) * (600 / ny)]);
+    c.fillStyle = '#040b09';
+    c.fillRect(0, 0, 1000, 600);
+    c.lineJoin = 'round';
+    for (let j = -1; j <= ny; j++)
+      for (let i = -1; i <= nx; i++) {
+        const at = (a, b) => {
+          const q = P[Math.max(0, Math.min(ny, b)) * (nx + 1) + Math.max(0, Math.min(nx, a))];
+          return [a < 0 ? -60 : a > nx ? 1060 : q[0], b < 0 ? -60 : b > ny ? 660 : q[1]];
+        };
+        const q = [at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)];
+        const mx = q.reduce((n, v) => n + v[0], 0) / 4, my = q.reduce((n, v) => n + v[1], 0) / 4;
+        const e = q.map(([x, y]) => [x + Math.sign(mx - x) * 3.5, y + Math.sign(my - y) * 3.5]);
+        const tone = rnd();
+        c.beginPath();
+        e.forEach((v, n) => (n ? c.lineTo(...v) : c.moveTo(...v)));
+        c.closePath();
+        c.fillStyle = `rgb(${14 + tone * 12},${38 + tone * 20},${34 + tone * 14})`;
+        c.fill();
+        c.strokeStyle = 'rgba(0,0,0,.5)';
+        c.lineWidth = 1.5;
+        c.stroke();
+        c.strokeStyle = 'rgba(134,239,172,.2)';
+        c.beginPath();
+        c.moveTo(...e[3]);
+        c.lineTo(...e[0]);
+        c.lineTo(...e[1]);
+        c.stroke();
+        if (tone < 0.5) continue;
+        c.strokeStyle = 'rgba(2,8,6,.75)';
+        c.lineWidth = 2;
+        c.beginPath();
+        let [x, y] = e[tone > 0.75 ? 0 : 1];
+        c.moveTo(x, y);
+        for (let n = 0; n < 4; n++) {
+          x += (mx - x) * 0.4 + (rnd() - 0.5) * 16;
+          y += (my - y) * 0.4 + (rnd() - 0.5) * 16;
+          c.lineTo(x, y);
+        }
+        c.stroke();
+      }
+    // Slime hangs from the upper wall.
     c.beginPath();
-    c.rect(0, 0, 1000, 600);
-    c.clip();
-    c.fillRect(x - 190, 110, 380, 380);
-    c.restore();
-    c.shadowBlur = 26;
-    c.shadowColor = K.gl;
-    c.fillStyle = K.goal;
-    c.fillRect(s ? 992 : -4, 200, 12, 200);
+    c.moveTo(0, 0);
+    let x = 0;
+    while (x < 1000) {
+      const w = 26 + rnd() * 34, h = 8 + rnd() * rnd() * 60;
+      c.bezierCurveTo(x + w * 0.1, h * 0.5, x + w * 0.2, h, x + w * 0.5, h);
+      c.bezierCurveTo(x + w * 0.8, h, x + w * 0.9, h * 0.5, x + w, 5);
+      x += w;
+    }
+    c.lineTo(x, 0);
+    c.closePath();
+    c.fillStyle = '#1f7a3e';
+    c.fill();
+    c.strokeStyle = 'rgba(134,239,172,.55)';
+    c.lineWidth = 2;
+    c.stroke();
+  },
+  Kitty(c) {
+    c.fillStyle = 'rgba(255,77,184,.055)';
+    for (let i = 0; i < 20; i += 2) c.fillRect(i * 50, 0, 50, 600);
+    for (let j = 0; j < 12; j += 2) c.fillRect(0, j * 50, 1000, 50);
+    for (let j = 0; j < 6; j++)
+      for (let i = 0; i < 10; i++) {
+        if ((i + j) % 2) continue;
+        c.save();
+        c.translate(i * 100 + 75, j * 100 + 50);
+        c.rotate(((i * 7 + j * 5) % 5 - 2) * 0.28);
+        const f = 'rgba(255,150,214,.2)';
+        if ((i + j * 3) % 4 === 0) {
+          c.scale(0.85, 0.85);
+          ink(c, SUITS[1], f);
+        } else {
+          ink(c, 'M0-2C8-2 16 7 15 14C14 21 6 18 0 18C-6 18-14 21-15 14C-16 7-8-2 0-2Z', f);
+          for (const [x, y, a] of [[-17, -3, -0.5], [-7, -13, -0.15], [7, -13, 0.15], [17, -3, 0.5]]) {
+            c.beginPath();
+            c.ellipse(x, y, 5, 7, a, 0, 7);
+            c.fillStyle = f;
+            c.fill();
+          }
+        }
+        c.restore();
+      }
+  },
+};
+const FLOORS = { Joker: ['#1d0f33', '#0b0616'], Soul: ['#1c1d2e', '#0a0e1c'], Zombie: ['#0c1f1b', '#050d0c'], Kitty: ['#3a1030', '#170613'] };
+// A fine grain, so the dark colours blend without stripes.
+let grain;
+function noise() {
+  if (grain) return grain;
+  grain = document.createElement('canvas');
+  grain.width = grain.height = 160;
+  const g = grain.getContext('2d'), d = g.createImageData(160, 160);
+  for (let i = 0; i < d.data.length; i += 4) {
+    d.data[i] = d.data[i + 1] = d.data[i + 2] = Math.random() < 0.5 ? 0 : 255;
+    d.data[i + 3] = Math.random() * 11;
   }
-  c.shadowBlur = 0;
+  g.putImageData(d, 0, 0);
+  return grain;
 }
+// Same layout as the original drawTable: outline, dashed centre line, circle of 80, goal bars.
+function paintArena(c, k, s) {
+  const K = CAST[k];
+  c.fillStyle = '#060509';
+  c.fillRect(-60, -60, 1120, 720);
+  c.save();
+  c.beginPath();
+  c.rect(0, 0, 1000, 600);
+  c.clip();
+  const f = c.createLinearGradient(0, 0, 0, 600);
+  f.addColorStop(0, FLOORS[k][0]);
+  f.addColorStop(1, FLOORS[k][1]);
+  c.fillStyle = f;
+  c.fillRect(0, 0, 1000, 600);
+  FLOOR[k](c);
+  const v = c.createRadialGradient(500, 300, 240, 500, 300, 640);
+  v.addColorStop(0, 'rgba(0,0,0,0)');
+  v.addColorStop(1, 'rgba(0,0,0,.55)');
+  c.fillStyle = v;
+  c.fillRect(0, 0, 1000, 600);
+  // The goal area is painted on the floor.
+  for (const x of [0, 1000]) {
+    c.beginPath();
+    c.arc(x, 300, 130, 0, 7);
+    c.fillStyle = K.gl + '3d';
+    c.fill();
+    c.lineWidth = 3;
+    c.strokeStyle = K.goal + 'cc';
+    c.stroke();
+    c.beginPath();
+    c.arc(x, 300, 112, 0, 7);
+    c.lineWidth = 1.2;
+    c.strokeStyle = K.goal + '66';
+    c.stroke();
+  }
+  c.restore();
+  // The wall around the table.
+  c.lineWidth = 1.5;
+  c.strokeStyle = K.line + '55';
+  c.beginPath();
+  c.roundRect(-26, -22, 1052, 644, 20);
+  c.stroke();
+  const lines = () => {
+    c.strokeRect(0, 0, 1000, 600);
+    c.setLineDash([15, 15]);
+    c.beginPath();
+    c.moveTo(500, 0);
+    c.lineTo(500, 600);
+    c.stroke();
+    c.setLineDash([]);
+    c.beginPath();
+    c.arc(500, 300, 80, 0, 7);
+    c.stroke();
+    dot(c, 500, 300, 7, K.line);
+  };
+  c.strokeStyle = K.line;
+  c.lineWidth = 4.5;
+  c.shadowColor = K.line;
+  c.shadowBlur = 9 * s;
+  lines();
+  c.shadowBlur = 0;
+  c.strokeStyle = 'rgba(255,255,255,.42)';
+  c.lineWidth = 1.3;
+  lines();
+  for (const x of [-6, 994]) {
+    c.shadowBlur = 12 * s;
+    c.shadowColor = K.goal;
+    c.fillStyle = K.goal;
+    c.beginPath();
+    c.roundRect(x, 200, 12, 200, 5);
+    c.fill();
+    c.shadowBlur = 0;
+    c.fillStyle = 'rgba(255,255,255,.4)';
+    c.fillRect(x + 4.5, 208, 2, 184);
+  }
+  c.save();
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  c.fillStyle = c.createPattern(noise(), 'repeat');
+  c.fillRect(0, 0, c.canvas.width, c.canvas.height);
+  c.restore();
+}
+const ZOOM = 1.42;
 // Everything the camera sees. The rules above this layer never change.
 export class PongView {
   constructor(cv) {
@@ -530,7 +719,7 @@ export class PongView {
     this.hl = 0;
     this.hr = 0;
     this.t = 0;
-    this.motes = Array.from({ length: 26 }, () => ({
+    this.motes = Array.from({ length: 12 }, () => ({
       x: Math.random() * 1000,
       y: Math.random() * 600,
       z: Math.random(),
@@ -545,17 +734,20 @@ export class PongView {
     this.key = key;
     this.por = por;
     this.up = por ? Math.PI / 2 : 0;
-    const b = (this.bg = document.createElement('canvas'));
-    b.width = cv.width;
-    b.height = cv.height;
-    const c = b.getContext('2d');
-    this.base(c);
-    paintArena(c, k, this.up);
+    // The second copy is larger, so the floor stays sharp when a goal zooms in.
+    [this.bg, this.near] = [1, ZOOM].map((size) => {
+      const b = document.createElement('canvas');
+      b.width = Math.round(cv.width * size);
+      b.height = Math.round(cv.height * size);
+      const c = b.getContext('2d');
+      paintArena(c, k, this.base(c, size));
+      return b;
+    });
     return por;
   }
-  base(c) {
+  base(c, size = 1) {
     const { cv, por } = this,
-      s = por ? cv.width / 668 : cv.width / 1080;
+      s = (por ? cv.width / 668 : cv.width / 1080) * size;
     if (por) c.setTransform(0, -s, s, 0, 34 * s, 1040 * s);
     else c.setTransform(s, 0, 0, s, 40 * s, 34 * s);
     return s;
@@ -606,7 +798,7 @@ export class PongView {
       q.y = Math.max(215, Math.min(385, q.y));
       b = q;
     }
-    const tz = this.g && !still ? (this.g.t < 1000 ? 1.42 : 1) : 1;
+    const tz = this.g && !still ? (this.g.t < 1000 ? ZOOM : 1) : 1;
     this.zoom = ease(this.zoom, tz, 5);
     this.fz.x = ease(this.fz.x, this.g ? b.x : 500 + (b.x - 500) * 0.06, 6);
     this.fz.y = ease(this.fz.y, this.g ? b.y : 300, 6);
@@ -622,7 +814,7 @@ export class PongView {
     c.translate(-(500 + (this.fz.x - 500) * m), -(300 + (this.fz.y - 300) * m));
     c.save();
     this.unbase(c, sc);
-    c.drawImage(this.bg, 0, 0);
+    c.drawImage(this.zoom > 1.03 ? this.near : this.bg, 0, 0, cv.width, cv.height);
     c.restore();
     const light = false,
       put = (x, y, fn) => {
@@ -652,12 +844,12 @@ export class PongView {
       }
     c.save();
     c.globalCompositeOperation = light ? 'source-over' : 'lighter';
-    const g = c.createRadialGradient(b.x, b.y, 0, b.x, b.y, this.g ? 420 : 240);
-    g.addColorStop(0, `rgba(${K.glow},${this.g ? 0.75 : light ? 0.5 : 0.42})`);
+    const g = c.createRadialGradient(b.x, b.y, 0, b.x, b.y, this.g ? 300 : 150);
+    g.addColorStop(0, `rgba(${K.glow},${this.g ? 0.6 : light ? 0.5 : 0.34})`);
     g.addColorStop(1, `rgba(${K.glow},0)`);
     c.fillStyle = g;
     c.beginPath();
-    c.roundRect(-30, -24, 1060, 648, 36);
+    c.rect(0, 0, 1000, 600);
     c.fill();
     c.restore();
     const T = this.trail,
@@ -666,7 +858,7 @@ export class PongView {
       T.push([b.x, b.y]);
       if (T.length > 64) T.shift();
     } else if (T.length) T.splice(0, 3);
-    c.lineCap = c.lineJoin = 'round';
+    c.lineCap = 'butt';
     for (let i = 2; i < T.length; i++) {
       const a = i / T.length;
       c.strokeStyle = K.thread;

@@ -17,13 +17,13 @@ export function useFrames(active, step) {
 }
 
 // Keeps a canvas as sharp as the screen it is on.
-export function useSharpCanvas(canvas, onSize) {
+export function useSharpCanvas(canvas, onSize, most = 2) {
   const latest = useRef(onSize);
   latest.current = onSize;
   useEffect(() => {
     const element = canvas.current;
     const fit = () => {
-      const { clientWidth, clientHeight } = element, ratio = Math.min(window.devicePixelRatio || 1, 2);
+      const { clientWidth, clientHeight } = element, ratio = Math.min(window.devicePixelRatio || 1, most);
       const width = Math.round(clientWidth * ratio), height = Math.round(clientHeight * ratio);
       if (!width || (element.width === width && element.height === height)) return;
       element.width = width;
@@ -34,7 +34,7 @@ export function useSharpCanvas(canvas, onSize) {
     observer.observe(element);
     fit();
     return () => observer.disconnect();
-  }, [canvas]);
+  }, [canvas, most]);
 }
 
 // Keyboard play works while the pointer is over the game or the game has focus,
