@@ -73,7 +73,19 @@ function structuredData(project, url) {
   }
 }
 
-function workDocument(project, content) {
+// The script of a demo, and the files it needs, so the browser asks for all of them at once.
+function demoScripts(manifest, demo) {
+  const entry = manifest['src/work.jsx'], file = manifest[Object.keys(manifest).find(key => manifest[key].name === demo)]
+  const files = new Set()
+  const add = item => { files.add(item.file); item.imports?.forEach(key => add(manifest[key])) }
+  add(entry)
+  add(file)
+  files.delete(entry.file)
+  return [...files].map(path => `<link rel="modulepreload" crossorigin href="/${path}">`).join('\n    ')
+    + `\n    <script type="module" crossorigin src="/${entry.file}"></script>`
+}
+
+function workDocument(project, content, scripts) {
   const url = `${site}/work/${project.slug}/`
   const title = escape(project.title)
   const description = escape(project.description)
@@ -101,7 +113,7 @@ function workDocument(project, content) {
     <meta property="og:image:alt" content="${imageAlt}" />
     <meta name="twitter:card" content="summary_large_image" />
     <script type="application/ld+json">${data}</script>
-    ${stylesheet}
+    ${stylesheet}${scripts ? `\n    ${scripts}` : ''}
     <link rel="icon" href="/favicon.ico?v=2" sizes="16x16 32x32 48x48" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=2" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=2" />
@@ -150,14 +162,21 @@ try {
       rollupOptions: { output: { entryFileNames: 'prerender.mjs' } },
     },
   })
-  const { App, WorkPage, work, homeUpdated } = await import(pathToFileURL(join(serverOutput, 'prerender.mjs')))
+  const { App, WorkPage, LOAD, work, homeUpdated } = await import(pathToFileURL(join(serverOutput, 'prerender.mjs')))
   const content = renderToString(createElement(App))
   await writeFile(output, html.replace(outlet, () => content))
 
+  const manifestFile = new URL('.vite/manifest.json', dist)
+  const manifest = JSON.parse(await readFile(manifestFile, 'utf8'))
+  await rm(new URL('.vite/', dist), { recursive: true })
+
   for (const project of work) {
     const folder = new URL(`work/${project.slug}/`, dist)
+    const Demo = project.demo && (await LOAD[project.demo.load]()).default
+    const demoHtml = Demo && renderToString(createElement(Demo, { active: false, page: true }))
+    const scripts = Demo && demoScripts(manifest, Demo.name)
     await mkdir(folder, { recursive: true })
-    await writeFile(new URL('index.html', folder), workDocument(project, renderToStaticMarkup(createElement(WorkPage, { project }))))
+    await writeFile(new URL('index.html', folder), workDocument(project, renderToStaticMarkup(createElement(WorkPage, { project, demoHtml })), scripts))
   }
   await writeFile(new URL('sitemap.xml', dist), sitemap(work, homeUpdated))
 } finally {

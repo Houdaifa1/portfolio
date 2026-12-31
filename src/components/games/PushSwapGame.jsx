@@ -15,7 +15,34 @@ function shuffled(size) {
 
 const startList = [7, 2, 9, 4, 10, 1, 6, 3, 8, 5];
 
-export default function PushSwapGame({ active }) {
+const ranks = (list) => {
+  const sorted = [...list].sort((a, b) => a - b);
+  return list.map(value => sorted.indexOf(value) + 1);
+};
+
+// The project page also takes a list that the visitor writes.
+function OwnNumbers({ onUse }) {
+  const [text, setText] = useState('');
+  const [error, setError] = useState('');
+  const use = (e) => {
+    e.preventDefault();
+    const list = text.trim().split(/[\s,]+/).filter(Boolean);
+    if (list.length < 2 || list.length > 100) return setError('Write between 2 and 100 numbers.');
+    if (list.some(value => !/^[+-]?\d+$/.test(value) || Math.abs(Number(value)) > 2147483647)) return setError('Use whole numbers that fit in an int.');
+    if (new Set(list.map(Number)).size !== list.length) return setError('Every number can be there only once.');
+    setError('');
+    return onUse(ranks(list.map(Number)));
+  };
+  return (
+    <form className="push-own" onSubmit={use}>
+      <input aria-label="Your own numbers" placeholder="Your numbers, like 42 -7 19 3" value={text} spellCheck="false" autoComplete="off" onChange={e => setText(e.target.value)} />
+      <button type="submit" className="demo-button">Use them</button>
+      {error && <p role="alert" className="is-bad">{error}</p>}
+    </form>
+  );
+}
+
+export default function PushSwapGame({ active, page }) {
   const [numbers, setNumbers] = useState(startList);
   const [step, setStep] = useState(0);
   const [running, setRunning] = useState(false);
@@ -37,7 +64,8 @@ export default function PushSwapGame({ active }) {
     setStep(now => Math.min(moves.length, now + jump));
   });
 
-  const shuffle = (size) => { setNumbers(shuffled(size)); setStep(0); setRunning(false); };
+  const load = (list) => { setNumbers(list); setStep(0); setRunning(false); };
+  const shuffle = size => load(shuffled(size));
   const sort = () => { if (done) setStep(0); setRunning(!running || done); };
   const bars = (list, name) => (
     <div>
@@ -50,6 +78,7 @@ export default function PushSwapGame({ active }) {
 
   return (
     <div className="demo push">
+      {page && <OwnNumbers onUse={load} />}
       <div className="demo-bar">
         <div className="demo-choices" role="group" aria-label="How many numbers">
           {SIZES.map(size => <button key={size} type="button" className="demo-button" aria-pressed={numbers.length === size} onClick={() => shuffle(size)}>{size}</button>)}

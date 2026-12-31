@@ -108,7 +108,7 @@ export function pushSwap(nums) {
     let i = big(b),
       k = b.length;
     if (i <= k / 2) while (i-- > 1) o('rb');
-    else while (i++ <= k) o('rrb');
+    else if (k > 1) while (i++ <= k) o('rrb');
     o('pa');
   }
   return out;

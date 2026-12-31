@@ -2,20 +2,8 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { projects } from '../data/projects';
 import { space } from '../space/current';
 import Orbit from './Orbit';
+import { LOAD } from './games/load';
 
-const LOAD = {
-  netpong: () => import('./games/NetpongGallery'),
-  crochet: () => import('./games/CrochetFilm'),
-  rotavise: () => import('./games/RotaviseFilm'),
-  minishell: () => import('./games/MinishellGame'),
-  inception: () => import('./games/DockerGame'),
-  philosophers: () => import('./games/PhilosophersGame'),
-  webserv: () => import('./games/WebservGame'),
-  pushswap: () => import('./games/PushSwapGame'),
-  solong: () => import('./games/SoLongGame'),
-  cub3d: () => import('./games/Cub3DGame'),
-  netpractice: () => import('./games/NetPracticeGame'),
-};
 const DEMOS = Object.fromEntries(Object.entries(LOAD).map(([name, load]) => [name, lazy(load)]));
 const indexOf = id => projects.findIndex(project => project.id === id);
 const after = ms => new Promise(done => setTimeout(done, ms));

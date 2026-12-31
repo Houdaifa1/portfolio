@@ -17,8 +17,11 @@ export default defineConfig(({ isSsrBuild }) => ({
   build: {
     outDir: 'dist',
     sourcemap: false,
-    minify: 'esbuild',
+    minify: isSsrBuild ? false : 'esbuild',
+    // The page builder reads the manifest to find the script of the project pages, then removes it.
+    manifest: !isSsrBuild,
     rollupOptions: {
+      input: isSsrBuild ? undefined : { index: 'index.html', work: 'src/work.jsx' },
       output: {
         manualChunks: isSsrBuild ? undefined : {
           react: ['react', 'react-dom'],

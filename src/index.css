@@ -134,7 +134,29 @@ h2 { font-weight: 700; font-size: clamp(34px, 4.4vw, 60px); line-height: 1.05; l
 .work-type { color: var(--text3); }
 .work-page h1 { margin-block: 6px 22px; font-weight: 700; font-size: clamp(36px, 8vw, 72px); line-height: 1; letter-spacing: -.04em; overflow-wrap: anywhere; }
 .work-page h2 { margin-block: 44px 10px; font-size: 25px; line-height: 1.2; letter-spacing: -.015em; }
-.work-page section p, .work-page li { color: #cfd1d5; font-size: 18px; line-height: 1.65; }
+.work-page section :is(p, li), .work-more li { color: #cfd1d5; font-size: 18px; line-height: 1.65; }
+.work-page section > * + :is(p, ol, ul, figure, .work-table) { margin-top: 16px; }
+.work-page section > h2 + * { margin-top: 0 !important; }
+.work-page section :is(ol, ul) { padding-left: 1.4em; }
+.work-page section li + li { margin-top: 7px; }
+.work-page section code { font: .86em/1.5 var(--mono); }
+.work-page section td code { white-space: nowrap; }
+.work-page section :is(p, li, td) code { padding: 2px 5px; background: #1b1e24; border-radius: 4px; overflow-wrap: anywhere; }
+.work-page section pre { padding: 16px 18px; overflow-x: auto; background: #0c0e12; border: 1px solid #2a2e36; border-radius: 10px; tab-size: 4; }
+.work-page section pre code { color: #dcdee2; font-size: 14px; line-height: 1.6; }
+.work-page figcaption { color: var(--text3); font-size: 14px; }
+.work-page figcaption a { display: inline-block; padding-block: 7px; }
+.work-table { overflow-x: auto; }
+.work-table table { width: 100%; border-collapse: collapse; font-size: 16px; line-height: 1.45; }
+.work-table :is(th, td) { padding: 10px 18px 10px 0; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); }
+.work-table th { color: var(--text3); font-weight: 400; }
+.work-table td { color: #cfd1d5; }
+.work-table td:first-child { color: var(--text); }
+.work-page section pre:focus-visible, .work-table:focus-visible { outline: 2px solid var(--light); outline-offset: 3px; }
+.work-demo + .work-actions { margin-block: 24px 0; }
+.work-demo h2 { margin-block: 34px 16px; }
+.work-demo [data-demo] { min-height: var(--wide); }
+@media (max-width: 780px) { .work-demo [data-demo] { min-height: var(--tall); } }
 .work-page section a, .work-more a, .work-footer a { text-underline-offset: 4px; text-decoration-color: rgba(255, 255, 255, .4); }
 .work-page .work-summary { font-size: clamp(19px, 3vw, 23px); line-height: 1.45; }
 .work-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-block: 28px 40px; }
