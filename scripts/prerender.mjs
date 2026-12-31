@@ -159,7 +159,7 @@ try {
       ssr: 'src/prerender.js',
       outDir: serverOutput,
       copyPublicDir: false,
-      rollupOptions: { output: { entryFileNames: 'prerender.mjs' } },
+      rollupOptions: { output: { entryFileNames: 'prerender.mjs', chunkFileNames: '[name]-[hash].mjs' } },
     },
   })
   const { App, WorkPage, LOAD, work, homeUpdated } = await import(pathToFileURL(join(serverOutput, 'prerender.mjs')))
